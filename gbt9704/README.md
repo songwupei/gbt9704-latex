@@ -1,6 +1,6 @@
 Package: gbt9704
-Version: 0.1.4
-Date: 2026-07-29
+Version: 0.1.15
+Date: 2026-12-01
 License: LPPL-1.3c
 
 ========================================
@@ -31,7 +31,9 @@ REQUIREMENTS
   - FZDaBiaoSong-B06 (FangZheng DaBiaoSong) for red headers.
     If not installed, the class will automatically fall back
     to SimHei with fake bold, with a warning message.
-  - Sarasa Mono SC (CJK monospace) + DejaVu Sans Mono (box-drawing)
+  - Optional: Sarasa Mono SC / LXGW WenKai Mono / Noto Sans Mono CJK SC
+    for CJK monospace; falls back to FangSong with a warning.
+  - Optional: DejaVu Sans Mono; falls back to Latin Modern Mono.
 * Optional: zhlineskip (2026/06/30+) for CJK-aware line spacing
   control. Install via: tlmgr install zhlineskip
 
@@ -44,6 +46,8 @@ OPTIONS
 * zhlineskip : Enable zhlineskip package for CJK-aware proportional
   line spacing. Sets bodytextleadingratio=1.75 (28pt/16pt) and
   restores Western math leading. (Default: off)
+* twoside / oneside : Double-sided layout with odd/even page numbers;
+  oneside keeps all page numbers on the right. (Default: oneside)
 * emoji / noemoji : Enable/disable emoji support. (Default: emoji)
   - LuaLaTeX: colored PDF vector graphics via bxcoloremoji→twemojis.
   - XeLaTeX: black-and-white via Segoe UI Emoji / NotoEmoji font fallback.
@@ -73,7 +77,19 @@ MAIN COMMANDS
 * attachments environment - Multiple attachments with \attachmentitem
 * \signature{...}        - Signature (right-aligned, 2-char indent)
 * \signdate{...}         - Date (right-aligned, 2-char indent)
-* \notes{...}            - Notes in parentheses (no indent)
+* \notes{...}            - Notes in parentheses (2-character indent)
+* \gongwentoc            - TOC page: centered 2-hao title, gongwen
+                           page number, starts a new page
+* \gbtheader{...}        - 0.2 alpha key-value header (experimental):
+                           \gbtheader{orgs={A,B}, file-word=true,
+                           number={A〔2026〕1号}}.  Single/joint
+                           downward docs only; up/signers/seals TBD.
+* \gbtsign{...}          - 0.2 alpha no-seal signature block:
+                           \gbtsign{orgs={A,B}, date={2026年12月1日}}.
+                           seal=true is warned/falls back for now.
+* \gbtbackmatter{...}     - 0.2 alpha backmatter: main-to/copy-to,
+                           printer, print-date; 0.35/0.25mm rules.
+                           Warns if the page is odd.
 * \copyto{...}           - CC list (no indent, "抄送：" prefix)
 * \issueinfo{Org}{Date}  - Issuing organ and date (left+right)
 * \seprule               - Separator line for page footer area
@@ -121,6 +137,18 @@ or email: songwupei@163.com
 
 CHANGELOG
 ---------
+v0.1.15 (2026-12-01) - P0 fixes.
+- Chinese names: \contentsname / \figurename / \tablename etc.
+  are set explicitly after ctex loads with scheme=plain.
+- Sarasa Mono SC is no longer a hard dependency; CJK/Latin
+  monospace fall back with a warning.
+- Fix gbt9704-layout.def leaking \makeatother and breaking
+  later \@ifundefined / \@ifpackageloaded code.
+- Expand the color model in \definecolor via \edef.
+- Add twoside option (odd/even page numbers; default remains oneside).
+- Fix \notes to indent two characters per 7.3.6.
+- Add \gongwentoc (centered 2-hao title, gongwen page number, own page).
+
 v0.1.4 (2026-07-29) - Section numbering and ctex heading integration.
 - Section numbering: Chinese numerals (一、（一）、1.) per GB/T 9704-2012.
 - Switched heading styles from memoir \setsecheadstyle to ctex \ctexset for

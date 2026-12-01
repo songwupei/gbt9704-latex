@@ -1,13 +1,15 @@
 % ==================================================
-%  gbt9704.cls  v0.1.14 20260906
+%  gbt9704.cls  v0.1.15 20261201
 %  SPDX-License-Identifier: LPPL-1.3c
 %  基于 memoir 文档类，符合 GB/T 9704-2012 公文格式标准
 %  支持 LuaLaTeX（推荐，彩色 emoji）和 XeLaTeX（字体回退）
 %  新增 fzfonts 选项：方正商用字体预设（小标宋/仿宋/黑体）
+%  0.1.15: 中文名称、等宽字体回退、layout.def catcode、twoside/notes/gongwentoc
+%          另含 0.2 alpha 的 \gbtheader / \gbtsign / \gbtbackmatter（实验，见 docs/roadmap-2027.md）
 % ==================================================
 
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesClass{gbt9704}[2026-09-06 v0.1.14 GB/T 9704-2012 Document Class]
+\ProvidesClass{gbt9704}[2026-12-01 v0.1.15 GB/T 9704-2012 Document Class]
 
 % ------------------ 引擎检测 ------------------
 \RequirePackage{iftex}
@@ -26,6 +28,8 @@
 \@gbt@emojitrue
 \newif\if@gbt@fzfonts
 \@gbt@fzfontsfalse  % 默认使用 fallback 开源字体
+\newif\if@gbt@twoside
+\@gbt@twosidefalse  % 0.1.x 保持单面默认，twoside 需显式开启
 
 \DeclareOption{redline}{\@gbt@redlinetrue}
 \DeclareOption{noredline}{\@gbt@redlinefalse}
@@ -35,12 +39,31 @@
 \DeclareOption{emoji}{\@gbt@emojitrue}
 \DeclareOption{noemoji}{\@gbt@emojifalse}
 \DeclareOption{fzfonts}{\@gbt@fzfontstrue}
+\DeclareOption{twoside}{\@gbt@twosidetrue}
+\DeclareOption{oneside}{\@gbt@twosidefalse}
 \DeclareOption*{\PassOptionsToClass{\CurrentOption}{memoir}}
 \ProcessOptions\relax
 
 % ------------------ 基础类与中文 ------------------
-\LoadClass[article, a4paper, 12pt, oneside]{memoir}
+\if@gbt@twoside
+  \PassOptionsToClass{twoside}{memoir}
+\else
+  \PassOptionsToClass{oneside}{memoir}
+\fi
+\LoadClass[article, a4paper, 12pt]{memoir}
 \RequirePackage[UTF8, scheme=plain, heading=true, fontset=none]{ctex}
+% scheme=plain 只保留英文名称；这里显式设中文名，避免目录显示 Contents
+% 不用 scheme=chinese，因为它会同时改 autoindent / line_spread，影响 28pt 行距
+\ctexset{
+  contentsname   = 目录,
+  listfigurename = 插图,
+  listtablename  = 表格,
+  figurename     = 图,
+  tablename      = 表,
+  abstractname   = 摘要,
+  indexname      = 索引,
+  appendixname   = 附录,
+}
 
 % ------------------ zhlineskip 行距支持 ------------------
 % GB/T 9704 要求正文三号（16pt）行距 28pt
@@ -58,6 +81,32 @@
 
 % ------------------ 字体设置 ------------------
 \RequirePackage{fontspec}
+
+% 等宽字体回退：TeX Live 不保证的字体不能成为硬依赖
+\newcommand{\gbt@fallback@latinmono}{%
+  \IfFontExistsTF{DejaVu Sans Mono}{%
+    \setmonofont{DejaVu Sans Mono}%
+  }{%
+    \setmonofont{Latin Modern Mono}%
+  }%
+}
+\newcommand{\gbt@fallback@cjkmono}{%
+  \IfFontExistsTF{Sarasa Mono SC}{%
+    \setCJKmonofont{Sarasa Mono SC}%
+  }{%
+    \IfFontExistsTF{LXGW WenKai Mono}{%
+      \setCJKmonofont{LXGW WenKai Mono}%
+    }{%
+      \IfFontExistsTF{Noto Sans Mono CJK SC}{%
+        \setCJKmonofont{Noto Sans Mono CJK SC}%
+      }{%
+        \setCJKmonofont{FangSong}%
+        \ClassWarningNoLine{gbt9704}{%
+          Sarasa Mono SC / LXGW WenKai Mono / Noto Sans Mono CJK SC not found; CJK monospace falls back to FangSong}%
+      }%
+    }%
+  }%
+}
 
 \if@gbt@fzfonts
   % ================================================================
@@ -94,7 +143,13 @@
   % --- 西文：Times New Roman 系 ---
   \setmainfont{Times New Roman}
   \setsansfont{Arial}
-  \setmonofont{Consolas}
+  \IfFontExistsTF{Consolas}{%
+    \setmonofont{Consolas}%
+    \def\gbt@resetmonofont{\setmonofont{Consolas}}%
+  }{%
+    \gbt@fallback@latinmono
+    \let\gbt@resetmonofont\gbt@fallback@latinmono
+  }
 
   % --- 数学字体 ---
   % LuaLaTeX 下 newtxmath 可能冲突，公文场景极少数学公式
@@ -130,9 +185,10 @@
   \setCJKfamilyfont{zhkai}{KaiTi}
   \setCJKfamilyfont{zhsong}{SimSun}
 
-  % --- 等宽字体 ---
-  \setCJKmonofont{Sarasa Mono SC}
-  \setmonofont{DejaVu Sans Mono}
+  % --- 等宽字体（非 TeX Live 必备，做存在性回退） ---
+  \gbt@fallback@cjkmono
+  \gbt@fallback@latinmono
+  \let\gbt@resetmonofont\gbt@fallback@latinmono
 
   % --- 字体切换命令 ---
   \newcommand{\gbt@redheadfont}{\CJKfamily{dabiaosong}}
@@ -256,11 +312,15 @@
 \InputIfFileExists{gbt9704-layout.def}{}{%
   \ClassWarning{gbt9704}{gbt9704-layout.def not found, using built-in defaults}
 }
+\makeatletter  % .def 末尾的 \makeatother 会泄漏，必须恢复
 % Color must be defined AFTER .def load (so .def can override it)
 \@ifundefined{gbt@layout@color@chineseRed@model}{%
   \definecolor{chinese-red}{RGB}{200,16,46}%
 }{%
-  \definecolor{chinese-red}{\gbt@layout@color@chineseRed@model}{\gbt@layout@color@chineseRed@value}%
+  % xcolor 不展开 model 参数，先 edef 成具体值
+  \edef\gbt@tmpcolor{\noexpand\definecolor{chinese-red}%
+    {\gbt@layout@color@chineseRed@model}{\gbt@layout@color@chineseRed@value}}%
+  \gbt@tmpcolor
 }
 
 % ------------------ 表格与图片支持 ------------------
@@ -325,6 +385,19 @@
   \begin{center}#1\par\end{center}\endgroup
 }
 
+% 公文目录（非 GB/T 9704 要素；供长报告/汇编使用）
+% 标题居中二号小标宋，目录独立成页，页码沿用 gongwen 页脚
+\newcommand{\gongwentoc}{%
+  \clearpage
+  \begingroup
+  \thispagestyle{gongwen}%
+  \begin{center}{\zihao{2}\dabiaosong 目\quad 录\par}\end{center}%
+  \vspace{\baselineskip}%
+  \@starttoc{toc}%
+  \clearpage
+  \endgroup
+}
+
 % ------------------ 章节格式（ctex 原生接口，heading=true 兼容） ------------------
 \setbeforesecskip{0pt}\setaftersecskip{0pt}
 \setbeforesubsecskip{0pt}\setaftersubsecskip{0pt}
@@ -334,8 +407,8 @@
   \zihao{3}\setlength{\baselineskip}{28pt}%
   \setlength{\parindent}{2\ccwd}%
 
-  % 确保 monofont 在 lmodern 等模板包之后仍生效
-  \setmonofont{DejaVu Sans Mono}%
+  % 确保 monofont 在 lmodern 等模板包之后仍生效（沿用同一回退策略）
+  \gbt@resetmonofont
 
   % 标题样式（使用 ctex 原生接口，heading=true 时正确生效）
   \ctexset{
@@ -408,6 +481,112 @@
   \end{center}
 }
 
+% ------------------ 版头（0.2 API，实验） ------------------
+% \gbtheader{orgs={教育部,财政部}, file-word=true, number={教财〔2026〕1号}}
+% 目前支持下行文单/多机关；direction=up、份号/密级/紧急、印章尚未接入。
+\RequirePackage{keyval}
+\newif\ifgbt@hdr@fileword
+\gbt@hdr@filewordfalse
+\def\gbt@hdr@stack{}
+\newif\ifgbt@hdr@first
+\newbox\gbt@hdrbox
+\newbox\gbt@hdrwordbox
+\newdimen\gbt@hdr@raise
+\def\gbt@hdr@org{}
+\def\gbt@hdr@orgs{}
+\def\gbt@hdr@number{}
+\def\gbt@hdr@signers{}
+\def\gbt@hdr@direction{down}
+\def\gbt@hdr@up{up}
+
+\define@key{gbt}{org}{\def\gbt@hdr@org{#1}}
+\define@key{gbt}{orgs}{\def\gbt@hdr@orgs{#1}}
+\define@key{gbt}{number}{\def\gbt@hdr@number{#1}}
+\define@key{gbt}{signers}{\def\gbt@hdr@signers{#1}}
+\define@key{gbt}{direction}{\def\gbt@hdr@direction{#1}}
+\define@key{gbt}{file-word}[true]{\csname gbt@hdr@fileword#1\endcsname}
+
+\newcommand{\gbt@hdr@addline}[1]{%
+  \edef\gbt@hdr@line{#1}%
+  \ifgbt@hdr@first
+    \gbt@hdr@firstfalse
+    \edef\gbt@hdr@stack{\gbt@hdr@line}%
+  \else
+    \edef\gbt@hdr@stack{\gbt@hdr@stack\\\gbt@hdr@line}%
+  \fi
+}
+
+\newcommand{\gbtheader}[1]{%
+  \begingroup
+  \def\gbt@hdr@org{}%
+  \def\gbt@hdr@orgs{}%
+  \def\gbt@hdr@number{}%
+  \def\gbt@hdr@signers{}%
+  \def\gbt@hdr@direction{down}%
+  \gbt@hdr@filewordfalse
+  \setkeys{gbt}{#1}%
+  \ifx\gbt@hdr@direction\gbt@hdr@up
+    \ClassWarningNoLine{gbt9704}{gbtheader: direction=up not implemented yet; using down}%
+  \fi
+  \def\gbt@hdr@stack{}%
+  \gbt@hdr@firsttrue
+  \ifx\gbt@hdr@orgs\@empty
+    \ifx\gbt@hdr@org\@empty
+      \ClassWarningNoLine{gbt9704}{gbtheader: empty org/orgs}%
+    \else
+      \gbt@hdr@addline{\gbt@hdr@org}%
+    \fi
+  \else
+    \@for\gbt@hdr@item:=\gbt@hdr@orgs\do{%
+      \gbt@hdr@addline{\gbt@hdr@item}%
+    }%
+  \fi
+  \thispagestyle{gongwen}%
+  \begin{center}%
+    \vspace*{\gbt@layout@headerOrg@spaceAbove}%
+    \setbox\gbt@hdrbox=\hbox{%
+      \gbt@layout@headerOrg@fontSize
+      \gbt@redheadfont
+      \setlength{\baselineskip}{1.1em}%
+      \textcolor{chinese-red}{%
+        \scalebox{\gbt@layout@headerOrg@horizontalScale}[1]{%
+          \shortstack[c]{\gbt@hdr@stack}}}%
+    }%
+    \ifgbt@hdr@fileword
+      \setbox\gbt@hdrwordbox=\hbox{%
+        \gbt@layout@headerOrg@fontSize\gbt@redheadfont
+        \textcolor{chinese-red}{%
+          \scalebox{\gbt@layout@headerOrg@horizontalScale}[1]{文件}}}%
+      \gbt@hdr@raise=\dimexpr
+        0.5\ht\gbt@hdrbox-0.5\dp\gbt@hdrbox
+        -0.5\ht\gbt@hdrwordbox+0.5\dp\gbt@hdrwordbox\relax
+      \setbox\gbt@hdrbox=\hbox{\copy\gbt@hdrbox\hspace{0.08em}%
+        \raisebox{\gbt@hdr@raise}{\copy\gbt@hdrwordbox}}%
+    \fi
+    \ifdim\wd\gbt@hdrbox>\textwidth
+      \ClassWarningNoLine{gbt9704}{gbtheader: header wider than textwidth}%
+    \fi
+    \hbox to \textwidth{\hfil\copy\gbt@hdrbox\hfil}\par
+    \vspace{\gbt@layout@headerNumber@spaceAfterHeaderOrg}%
+    \parbox{\textwidth}{\centering
+      \gbt@layout@headerNumber@fontSize\fangsong \gbt@hdr@number
+      \ifx\gbt@hdr@signers\@empty\else\\[0.2cm]
+        \gbt@layout@headerNumber@fontSize\fangsong \gbt@hdr@signers\fi}\par
+    \vspace{\gbt@layout@redline@spaceBefore}%
+    \if@gbt@redline
+      \noindent\textcolor{chinese-red}{%
+        \rule{\textwidth}{\gbt@layout@redline@thickness}}\par
+    \fi
+    \vspace{\gbt@layout@redline@spaceAfter}%
+  \end{center}%
+  \endgroup
+}
+
+% 旧接口保留，内部转新的 key-value 版头
+\renewcommand{\makeheader}[3]{%
+  \gbtheader{org={#1}, number={#2}, signers={#3}}%
+}
+
 % 主送机关
 \newcommand{\mainreceiver}[1]{%
   \begingroup
@@ -464,9 +643,84 @@
   \endgroup
 }
 
+% ------------------ 落款（0.2 API，不盖章模式） ------------------
+% \gbtsign{orgs={教育部,财政部}, date={2026年12月1日}}
+% 按 GB/T 9704-2012 7.3.5.2：署名右空二字，日期首字比署名首字右移二字；
+% 日期长于署名时，日期右空二字，署名右空相应增加。
+\newif\ifgbt@sign@seal
+\gbt@sign@sealfalse
+\def\gbt@sign@orgs{}
+\def\gbt@sign@org{}
+\def\gbt@sign@date{}
+\newdimen\gbt@sign@maxwidth
+\newdimen\gbt@sign@datewidth
+\newdimen\gbt@sign@sigstart
+\newdimen\gbt@sign@datestart
+\newdimen\gbt@sign@tmpwidth
+
+\define@key{gbtsign}{orgs}{\def\gbt@sign@orgs{#1}}
+\define@key{gbtsign}{org}{\def\gbt@sign@org{#1}}
+\define@key{gbtsign}{date}{\def\gbt@sign@date{#1}}
+\define@key{gbtsign}{seal}[true]{\csname gbt@sign@seal#1\endcsname}
+
+\newcommand{\gbtsign}[1]{%
+  \begingroup
+  \def\gbt@sign@orgs{}%
+  \def\gbt@sign@org{}%
+  \def\gbt@sign@date{}%
+  \gbt@sign@sealfalse
+  \setkeys{gbtsign}{#1}%
+  \ifgbt@sign@seal
+    \ClassWarningNoLine{gbt9704}{gbtsign: seal=true not implemented yet; using no-seal layout}%
+  \fi
+  \zihao{3}\fangsong
+  \setlength{\baselineskip}{28pt}%
+  \settowidth{\gbt@sign@datewidth}{\gbt@sign@date}%
+  \ifx\gbt@sign@orgs\@empty
+    \ifx\gbt@sign@org\@empty
+      \ClassWarningNoLine{gbt9704}{gbtsign: empty org/orgs}%
+      \gbt@sign@maxwidth=0pt
+    \else
+      \settowidth{\gbt@sign@maxwidth}{\gbt@sign@org}%
+    \fi
+  \else
+    \gbt@sign@maxwidth=0pt
+    \@for\gbt@sign@item:=\gbt@sign@orgs\do{%
+      \settowidth{\gbt@sign@tmpwidth}{\gbt@sign@item}%
+      \ifdim\gbt@sign@tmpwidth>\gbt@sign@maxwidth
+        \gbt@sign@maxwidth=\gbt@sign@tmpwidth
+      \fi
+    }%
+  \fi
+  \ifdim\gbt@sign@maxwidth<\gbt@sign@datewidth
+    \gbt@sign@datestart=\dimexpr\textwidth-2\ccwd-\gbt@sign@datewidth\relax
+    \gbt@sign@sigstart=\dimexpr\gbt@sign@datestart-2\ccwd\relax
+  \else
+    \gbt@sign@sigstart=\dimexpr\textwidth-2\ccwd-\gbt@sign@maxwidth\relax
+    \gbt@sign@datestart=\dimexpr\gbt@sign@sigstart+2\ccwd\relax
+  \fi
+  \ifdim\gbt@sign@sigstart<0pt
+    \ClassWarningNoLine{gbt9704}{gbtsign: signature block wider than textwidth; clamped}%
+    \gbt@sign@sigstart=0pt
+  \fi
+  \par
+  \ifx\gbt@sign@orgs\@empty
+    \noindent\hspace*{\gbt@sign@sigstart}\gbt@sign@org\par
+  \else
+    \@for\gbt@sign@item:=\gbt@sign@orgs\do{%
+      \noindent\hspace*{\gbt@sign@sigstart}\gbt@sign@item\par
+    }%
+  \fi
+  \ifx\gbt@sign@date\@empty\else
+    \noindent\hspace*{\gbt@sign@datestart}\gbt@sign@date\par
+  \fi
+  \endgroup
+}
+
 % 附注
 \newcommand{\notes}[1]{%
-  \begingroup\zihao{3}\setlength{\baselineskip}{28pt}\noindent （#1）\par\endgroup
+  \begingroup\zihao{3}\setlength{\baselineskip}{28pt}%
+  \noindent\hspace*{2\ccwd}（#1）\par\endgroup
 }
 
 % 版记分隔线
@@ -480,6 +734,54 @@
 % 印发机关和印发日期
 \newcommand{\issueinfo}[2]{%
   \begingroup\zihao{4}\setlength{\baselineskip}{28pt}\noindent #1\hfill #2\par\endgroup
+}
+
+% ------------------ 版记（0.2 API，实验） ------------------
+% \gbtbackmatter{copy-to={...}, printer={...}, print-date={...}}
+% 首末粗线 0.35mm、中间细线 0.25mm；末条线尽量贴版心下边缘。
+% 版记应在偶数页；当前只 warning，自动补空白页留给 0.3。
+\def\gbt@back@main{}
+\def\gbt@back@copy{}
+\def\gbt@back@printer{}
+\def\gbt@back@date{}
+\newdimen\gbt@back@hang
+
+\define@key{gbtback}{main-to}{\def\gbt@back@main{#1}}
+\define@key{gbtback}{copy-to}{\def\gbt@back@copy{#1}}
+\define@key{gbtback}{printer}{\def\gbt@back@printer{#1}}
+\define@key{gbtback}{print-date}{\def\gbt@back@date{#1}}
+
+\newcommand{\gbt@back@line}[2]{%
+  \settowidth{\gbt@back@hang}{#1：}%
+  \noindent\hspace*{1\ccwd}%
+  \parbox[t]{\dimexpr\textwidth-2\ccwd\relax}{%
+    \hangindent=\gbt@back@hang \hangafter=1
+    #1：#2\par}\par
+}
+
+\newcommand{\gbtbackmatter}[1]{%
+  \par
+  \begingroup
+  \def\gbt@back@main{}%
+  \def\gbt@back@copy{}%
+  \def\gbt@back@printer{}%
+  \def\gbt@back@date{}%
+  \setkeys{gbtback}{#1}%
+  \ifodd\value{page}%
+    \ClassWarningNoLine{gbt9704}{gbtbackmatter: page \thepage\space is odd; version should be on an even page}%
+  \fi
+  \zihao{4}\fangsong
+  \setlength{\baselineskip}{20pt}%
+  \vfill
+  \noindent\rule{\textwidth}{0.35mm}\par
+  \ifx\gbt@back@main\@empty\else \gbt@back@line{主送}{\gbt@back@main}\fi
+  \ifx\gbt@back@copy\@empty\else \gbt@back@line{抄送}{\gbt@back@copy}\fi
+  \noindent\rule{\textwidth}{0.25mm}\par
+  \noindent\hspace*{1\ccwd}\gbt@back@printer\hfill
+    \ifx\gbt@back@date\@empty\else\gbt@back@date 印发\fi
+    \hspace*{1\ccwd}\par
+  \noindent\rule{\textwidth}{0.35mm}\par
+  \endgroup
 }
 
 % ------------------ 正文环境 ------------------

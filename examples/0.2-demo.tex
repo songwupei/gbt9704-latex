@@ -1,0 +1,30 @@
+% 0.2 alpha demo: joint header + no-seal signature + backmatter
+\documentclass[redline,noemoji]{gbt9704}
+\begin{document}
+\gbtheader{
+  orgs      = {中华人民共和国教育部, 财政部, 农业农村部},
+  file-word = true,
+  number    = {教财〔2026〕1号},
+}
+\gongwentitle{关于做好2026年度有关工作的通知}
+\mainreceiver{各省、自治区、直辖市教育厅（教委），各有关单位：}
+为做好2026年度有关工作，现将有关事项通知如下。
+
+一、总体要求
+坚持依法依规，细化任务分工，确保各项工作落到实处。
+
+二、主要任务
+（一）完善工作机制。建立健全协调联动机制，明确责任单位和完成时限。
+
+\newpage
+（二）加强督促检查。各地要及时报送工作进展，确保按期完成目标任务。
+
+\gbtsign{orgs={中华人民共和国教育部,财政部}, date={2026年12月1日}}
+
+\gbtbackmatter{
+  main-to    = {各省、自治区、直辖市人民政府。},
+  copy-to    = {教育部办公厅，财政部办公厅。},
+  printer    = {教育部办公厅},
+  print-date = {2026年12月2日},
+}
+\end{document}
