@@ -407,6 +407,20 @@
   \begin{center}#1\par\end{center}\endgroup
 }
 
+% 公文目录（非 GB/T 9704 要素；供长报告/汇编使用）
+% 标题居中二号小标宋，目录独立成页，页码沿用 gongwen 页脚
+\newcommand{\gongwentoc}{%
+  \clearpage
+  \begingroup
+  \thispagestyle{gongwen}%
+  \begin{center}{\zihao{2}\dabiaosong 目\quad 录\par}\end{center}%
+  \vspace{\baselineskip}%
+  \@starttoc{toc}%
+  \clearpage
+  \endgroup
+}
+
+
 % ------------------ 章节格式（ctex 原生接口，heading=true 兼容） ------------------
 % 标题的段前/段后间距统一由下面的 \ctexset（section/subsection/subsubsection
 % 的 beforeskip/afterskip）控制；原先这里另有一组 memoir 的
@@ -495,6 +509,108 @@
   \end{center}
 }
 
+% ------------------ 版头（0.3 API，实验） ------------------
+% \gbtheader{orgs={教育部,财政部}, file-word=true, number={教财〔2026〕1号}}
+% 目前支持下行文单/多机关；direction=up、份号/密级/紧急、印章尚未接入。
+\RequirePackage{keyval}
+\newif\ifgbt@hdr@fileword
+\gbt@hdr@filewordfalse
+\def\gbt@hdr@stack{}
+\newif\ifgbt@hdr@first
+\newbox\gbt@hdrbox
+\newbox\gbt@hdrwordbox
+\newdimen\gbt@hdr@raise
+\def\gbt@hdr@org{}
+\def\gbt@hdr@orgs{}
+\def\gbt@hdr@number{}
+\def\gbt@hdr@signers{}
+\def\gbt@hdr@direction{down}
+\def\gbt@hdr@up{up}
+
+\define@key{gbt}{org}{\def\gbt@hdr@org{#1}}
+\define@key{gbt}{orgs}{\def\gbt@hdr@orgs{#1}}
+\define@key{gbt}{number}{\def\gbt@hdr@number{#1}}
+\define@key{gbt}{signers}{\def\gbt@hdr@signers{#1}}
+\define@key{gbt}{direction}{\def\gbt@hdr@direction{#1}}
+\define@key{gbt}{file-word}[true]{\csname gbt@hdr@fileword#1\endcsname}
+
+\newcommand{\gbt@hdr@addline}[1]{%
+  \edef\gbt@hdr@line{#1}%
+  \ifgbt@hdr@first
+    \gbt@hdr@firstfalse
+    \edef\gbt@hdr@stack{\gbt@hdr@line}%
+  \else
+    \edef\gbt@hdr@stack{\gbt@hdr@stack\\\gbt@hdr@line}%
+  \fi
+}
+
+\newcommand{\gbtheader}[1]{%
+  \begingroup
+  \def\gbt@hdr@org{}%
+  \def\gbt@hdr@orgs{}%
+  \def\gbt@hdr@number{}%
+  \def\gbt@hdr@signers{}%
+  \def\gbt@hdr@direction{down}%
+  \gbt@hdr@filewordfalse
+  \setkeys{gbt}{#1}%
+  \ifx\gbt@hdr@direction\gbt@hdr@up
+    \ClassWarningNoLine{gbt9704}{gbtheader: direction=up not implemented yet; using down}%
+  \fi
+  \def\gbt@hdr@stack{}%
+  \gbt@hdr@firsttrue
+  \ifx\gbt@hdr@orgs\@empty
+    \ifx\gbt@hdr@org\@empty
+      \ClassWarningNoLine{gbt9704}{gbtheader: empty org/orgs}%
+    \else
+      \gbt@hdr@addline{\gbt@hdr@org}%
+    \fi
+  \else
+    \@for\gbt@hdr@item:=\gbt@hdr@orgs\do{%
+      \gbt@hdr@addline{\gbt@hdr@item}%
+    }%
+  \fi
+  \thispagestyle{gongwen}%
+  \begin{center}%
+    \vspace*{\gbt@layout@headerOrg@spaceAbove}%
+    \setbox\gbt@hdrbox=\hbox{%
+      \gbt@layout@headerOrg@fontSize
+      \gbt@redheadfont
+      \setlength{\baselineskip}{1.1em}%
+      \textcolor{chinese-red}{%
+        \scalebox{\gbt@layout@headerOrg@horizontalScale}[1]{%
+          \shortstack[c]{\gbt@hdr@stack}}}%
+    }%
+    \ifgbt@hdr@fileword
+      \setbox\gbt@hdrwordbox=\hbox{%
+        \gbt@layout@headerOrg@fontSize\gbt@redheadfont
+        \textcolor{chinese-red}{%
+          \scalebox{\gbt@layout@headerOrg@horizontalScale}[1]{文件}}}%
+      \gbt@hdr@raise=\dimexpr
+        0.5\ht\gbt@hdrbox-0.5\dp\gbt@hdrbox
+        -0.5\ht\gbt@hdrwordbox+0.5\dp\gbt@hdrwordbox\relax
+      \setbox\gbt@hdrbox=\hbox{\copy\gbt@hdrbox\hspace{0.08em}%
+        \raisebox{\gbt@hdr@raise}{\copy\gbt@hdrwordbox}}%
+    \fi
+    \ifdim\wd\gbt@hdrbox>\textwidth
+      \ClassWarningNoLine{gbt9704}{gbtheader: header wider than textwidth}%
+    \fi
+    \hbox to \textwidth{\hfil\copy\gbt@hdrbox\hfil}\par
+    \vspace{\gbt@layout@headerNumber@spaceAfterHeaderOrg}%
+    \parbox{\textwidth}{\centering
+      \gbt@layout@headerNumber@fontSize\fangsong \gbt@hdr@number
+      \ifx\gbt@hdr@signers\@empty\else\\[0.2cm]
+        \gbt@layout@headerNumber@fontSize\fangsong \gbt@hdr@signers\fi}\par
+    \vspace{\gbt@layout@redline@spaceBefore}%
+    \if@gbt@redline
+      \noindent\textcolor{chinese-red}{%
+        \rule{\textwidth}{\gbt@layout@redline@thickness}}\par
+    \fi
+    \vspace{\gbt@layout@redline@spaceAfter}%
+  \end{center}%
+  \endgroup
+}
+
+
 % 主送机关
 \newcommand{\mainreceiver}[1]{%
   \begingroup
@@ -551,6 +667,81 @@
   \endgroup
 }
 
+% ------------------ 落款（0.3 API，不盖章模式） ------------------
+% \gbtsign{orgs={教育部,财政部}, date={2026年12月1日}}
+% 按 GB/T 9704-2012 7.3.5.2：署名右空二字，日期首字比署名首字右移二字；
+% 日期长于署名时，日期右空二字，署名右空相应增加。
+\newif\ifgbt@sign@seal
+\gbt@sign@sealfalse
+\def\gbt@sign@orgs{}
+\def\gbt@sign@org{}
+\def\gbt@sign@date{}
+\newdimen\gbt@sign@maxwidth
+\newdimen\gbt@sign@datewidth
+\newdimen\gbt@sign@sigstart
+\newdimen\gbt@sign@datestart
+\newdimen\gbt@sign@tmpwidth
+
+\define@key{gbtsign}{orgs}{\def\gbt@sign@orgs{#1}}
+\define@key{gbtsign}{org}{\def\gbt@sign@org{#1}}
+\define@key{gbtsign}{date}{\def\gbt@sign@date{#1}}
+\define@key{gbtsign}{seal}[true]{\csname gbt@sign@seal#1\endcsname}
+
+\newcommand{\gbtsign}[1]{%
+  \begingroup
+  \def\gbt@sign@orgs{}%
+  \def\gbt@sign@org{}%
+  \def\gbt@sign@date{}%
+  \gbt@sign@sealfalse
+  \setkeys{gbtsign}{#1}%
+  \ifgbt@sign@seal
+    \ClassWarningNoLine{gbt9704}{gbtsign: seal=true not implemented yet; using no-seal layout}%
+  \fi
+  \zihao{3}\fangsong
+  \setlength{\baselineskip}{28pt}%
+  \settowidth{\gbt@sign@datewidth}{\gbt@sign@date}%
+  \ifx\gbt@sign@orgs\@empty
+    \ifx\gbt@sign@org\@empty
+      \ClassWarningNoLine{gbt9704}{gbtsign: empty org/orgs}%
+      \gbt@sign@maxwidth=0pt
+    \else
+      \settowidth{\gbt@sign@maxwidth}{\gbt@sign@org}%
+    \fi
+  \else
+    \gbt@sign@maxwidth=0pt
+    \@for\gbt@sign@item:=\gbt@sign@orgs\do{%
+      \settowidth{\gbt@sign@tmpwidth}{\gbt@sign@item}%
+      \ifdim\gbt@sign@tmpwidth>\gbt@sign@maxwidth
+        \gbt@sign@maxwidth=\gbt@sign@tmpwidth
+      \fi
+    }%
+  \fi
+  \ifdim\gbt@sign@maxwidth<\gbt@sign@datewidth
+    \gbt@sign@datestart=\dimexpr\textwidth-2\ccwd-\gbt@sign@datewidth\relax
+    \gbt@sign@sigstart=\dimexpr\gbt@sign@datestart-2\ccwd\relax
+  \else
+    \gbt@sign@sigstart=\dimexpr\textwidth-2\ccwd-\gbt@sign@maxwidth\relax
+    \gbt@sign@datestart=\dimexpr\gbt@sign@sigstart+2\ccwd\relax
+  \fi
+  \ifdim\gbt@sign@sigstart<0pt
+    \ClassWarningNoLine{gbt9704}{gbtsign: signature block wider than textwidth; clamped}%
+    \gbt@sign@sigstart=0pt
+  \fi
+  \par
+  \ifx\gbt@sign@orgs\@empty
+    \noindent\hspace*{\gbt@sign@sigstart}\gbt@sign@org\par
+  \else
+    \@for\gbt@sign@item:=\gbt@sign@orgs\do{%
+      \noindent\hspace*{\gbt@sign@sigstart}\gbt@sign@item\par
+    }%
+  \fi
+  \ifx\gbt@sign@date\@empty\else
+    \noindent\hspace*{\gbt@sign@datestart}\gbt@sign@date\par
+  \fi
+  \endgroup
+}
+
+
 % 附注
 % 附注（GB/T 9704-2012 §7.3.6）：居左空二字，加圆括号
 \newcommand{\notes}[1]{%
@@ -570,6 +761,55 @@
 \newcommand{\issueinfo}[2]{%
   \begingroup\zihao{4}\setlength{\baselineskip}{28pt}\noindent #1\hfill #2\par\endgroup
 }
+
+% ------------------ 版记（0.3 API，实验） ------------------
+% \gbtbackmatter{copy-to={...}, printer={...}, print-date={...}}
+% 首末粗线 0.35mm、中间细线 0.25mm；末条线尽量贴版心下边缘。
+% 版记应在偶数页；当前只 warning，自动补空白页留给 0.3。
+\def\gbt@back@main{}
+\def\gbt@back@copy{}
+\def\gbt@back@printer{}
+\def\gbt@back@date{}
+\newdimen\gbt@back@hang
+
+\define@key{gbtback}{main-to}{\def\gbt@back@main{#1}}
+\define@key{gbtback}{copy-to}{\def\gbt@back@copy{#1}}
+\define@key{gbtback}{printer}{\def\gbt@back@printer{#1}}
+\define@key{gbtback}{print-date}{\def\gbt@back@date{#1}}
+
+\newcommand{\gbt@back@line}[2]{%
+  \settowidth{\gbt@back@hang}{#1：}%
+  \noindent\hspace*{1\ccwd}%
+  \parbox[t]{\dimexpr\textwidth-2\ccwd\relax}{%
+    \hangindent=\gbt@back@hang \hangafter=1
+    #1：#2\par}\par
+}
+
+\newcommand{\gbtbackmatter}[1]{%
+  \par
+  \begingroup
+  \def\gbt@back@main{}%
+  \def\gbt@back@copy{}%
+  \def\gbt@back@printer{}%
+  \def\gbt@back@date{}%
+  \setkeys{gbtback}{#1}%
+  \ifodd\value{page}%
+    \ClassWarningNoLine{gbt9704}{gbtbackmatter: page \thepage\space is odd; version should be on an even page}%
+  \fi
+  \zihao{4}\fangsong
+  \setlength{\baselineskip}{20pt}%
+  \vfill
+  \noindent\rule{\textwidth}{0.35mm}\par
+  \ifx\gbt@back@main\@empty\else \gbt@back@line{主送}{\gbt@back@main}\fi
+  \ifx\gbt@back@copy\@empty\else \gbt@back@line{抄送}{\gbt@back@copy}\fi
+  \noindent\rule{\textwidth}{0.25mm}\par
+  \noindent\hspace*{1\ccwd}\gbt@back@printer\hfill
+    \ifx\gbt@back@date\@empty\else\gbt@back@date 印发\fi
+    \hspace*{1\ccwd}\par
+  \noindent\rule{\textwidth}{0.35mm}\par
+  \endgroup
+}
+
 
 % ------------------ 正文环境 ------------------
 \newenvironment{gongwenbody}{%

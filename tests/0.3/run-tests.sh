@@ -10,15 +10,28 @@ export TEXMFVAR="$CACHE"
 export TEXMFCACHE="$CACHE"
 export TEXINPUTS="$ROOT/gbt9704//:"
 
-lualatex -interaction=nonstopmode -halt-on-error -file-line-error \
-  -output-directory="$BUILD" "$HERE/p0.tex" >"$BUILD/p0.stdout" 2>&1 || {
-    echo "FAIL: p0 compile"; tail -60 "$BUILD/p0.stdout"; exit 1;
-  }
-[ -f "$BUILD/p0.pdf" ] || { echo "FAIL: p0.pdf missing"; exit 1; }
+for tex in p0 m2; do
+  echo "== $tex =="
+  lualatex -interaction=nonstopmode -halt-on-error -file-line-error \
+    -output-directory="$BUILD" "$HERE/$tex.tex" >"$BUILD/$tex.stdout" 2>&1 || {
+      echo "FAIL: $tex compile"; tail -60 "$BUILD/$tex.stdout"; exit 1;
+    }
+  [ -f "$BUILD/$tex.pdf" ] || { echo "FAIL: $tex.pdf missing"; exit 1; }
+done
+
 grep -q 'GBT3-CONTENTSNAME=目录' "$BUILD/p0.log" || { echo 'FAIL: contentsname'; exit 1; }
 grep -q 'GBT3-FIGURENAME=图' "$BUILD/p0.log" || { echo 'FAIL: figurename'; exit 1; }
 grep -q 'GBT3-TABLENAME=表' "$BUILD/p0.log" || { echo 'FAIL: tablename'; exit 1; }
 if grep -qE 'xcolor Error|Command \\st undefined|Command \\ul undefined' "$BUILD/p0.log"; then
-  echo 'FAIL: P0 regression error'; grep -nE 'xcolor Error|Command \\st undefined|Command \\ul undefined' "$BUILD/p0.log"; exit 1
+  echo 'FAIL: P0 regression error'; exit 1
 fi
-echo "PASS: 0.3 M1 (fandol, names, color/def)"
+
+pages=$(pdfinfo "$BUILD/m2.pdf" | awk '/^Pages:/ {print $2}')
+[ "$pages" = "2" ] || { echo "FAIL: m2 pages=$pages"; exit 1; }
+pdftotext "$BUILD/m2.pdf" - | grep -q '抄送' || { echo 'FAIL: m2 backmatter'; exit 1; }
+pdftotext "$BUILD/m2.pdf" - | grep -q '印发' || { echo 'FAIL: m2 print-date'; exit 1; }
+if grep -q 'Overfull' "$BUILD/m2.stdout"; then
+  echo 'FAIL: m2 overfull'; grep -A2 'Overfull' "$BUILD/m2.stdout"; exit 1
+fi
+
+echo "PASS: 0.3 M1 + M2 (fandol; names/def; header/sign/backmatter)"
