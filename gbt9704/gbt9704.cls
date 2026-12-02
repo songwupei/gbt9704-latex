@@ -681,11 +681,100 @@
 \newdimen\gbt@sign@sigstart
 \newdimen\gbt@sign@datestart
 \newdimen\gbt@sign@tmpwidth
+\newdimen\gbt@sign@cell
+\newdimen\gbt@sign@center
+\newdimen\gbt@sign@sealwidth
+\gbt@sign@sealwidth=40mm
+\newcount\gbt@sign@count
+\def\gbt@sign@a{}\def\gbt@sign@b{}\def\gbt@sign@c{}\def\gbt@sign@d{}\def\gbt@sign@e{}
+\newdimen\gbt@sign@wa \newdimen\gbt@sign@wb \newdimen\gbt@sign@wc
+\newdimen\gbt@sign@wd \newdimen\gbt@sign@we
 
+\define@key{gbtsign}{seal-width}{\gbt@sign@sealwidth=#1}
 \define@key{gbtsign}{orgs}{\def\gbt@sign@orgs{#1}}
 \define@key{gbtsign}{org}{\def\gbt@sign@org{#1}}
 \define@key{gbtsign}{date}{\def\gbt@sign@date{#1}}
 \define@key{gbtsign}{seal}[true]{\csname gbt@sign@seal#1\endcsname}
+
+
+\newcommand{\gbt@sign@place}[2]{\hspace*{#1}\makebox[0pt][c]{#2}}
+\newcommand{\gbt@sign@sealed}{%
+  \zihao{3}\fangsong
+  \setlength{\baselineskip}{28pt}%
+  \gbt@sign@count=\z@
+  \def\gbt@sign@a{}\def\gbt@sign@b{}\def\gbt@sign@c{}\def\gbt@sign@d{}\def\gbt@sign@e{}%
+  \ifx\gbt@sign@orgs\@empty
+    \ifx\gbt@sign@org\@empty
+      \ClassWarningNoLine{gbt9704}{gbtsign: empty org/orgs}%
+    \else
+      \edef\gbt@sign@a{\gbt@sign@org}\settowidth{\gbt@sign@wa}{\gbt@sign@org}\gbt@sign@count=\@ne
+    \fi
+  \else
+    \@for\gbt@sign@item:=\gbt@sign@orgs\do{%
+      \advance\gbt@sign@count\@ne
+      \ifcase\gbt@sign@count
+      \or \edef\gbt@sign@a{\gbt@sign@item}\settowidth{\gbt@sign@wa}{\gbt@sign@item}%
+      \or \edef\gbt@sign@b{\gbt@sign@item}\settowidth{\gbt@sign@wb}{\gbt@sign@item}%
+      \or \edef\gbt@sign@c{\gbt@sign@item}\settowidth{\gbt@sign@wc}{\gbt@sign@item}%
+      \or \edef\gbt@sign@d{\gbt@sign@item}\settowidth{\gbt@sign@wd}{\gbt@sign@item}%
+      \or \edef\gbt@sign@e{\gbt@sign@item}\settowidth{\gbt@sign@we}{\gbt@sign@item}%
+      \else \ClassWarningNoLine{gbt9704}{gbtsign: more than 5 orgs; extra ignored}%
+      \fi
+    }%
+  \fi
+  \ifnum\gbt@sign@count=\z@
+    \ClassWarningNoLine{gbt9704}{gbtsign: no signature orgs}%
+  \else
+    \gbt@sign@maxwidth=\gbt@sign@wa
+    \ifdim\gbt@sign@wb>\gbt@sign@maxwidth \gbt@sign@maxwidth=\gbt@sign@wb\fi
+    \ifdim\gbt@sign@wc>\gbt@sign@maxwidth \gbt@sign@maxwidth=\gbt@sign@wc\fi
+    \ifdim\gbt@sign@wd>\gbt@sign@maxwidth \gbt@sign@maxwidth=\gbt@sign@wd\fi
+    \ifdim\gbt@sign@we>\gbt@sign@maxwidth \gbt@sign@maxwidth=\gbt@sign@we\fi
+    \settowidth{\gbt@sign@datewidth}{\gbt@sign@date}%
+    \gbt@sign@datestart=\dimexpr\textwidth-4\ccwd-\gbt@sign@datewidth\relax
+    \gbt@sign@center=\dimexpr\gbt@sign@datestart+0.5\gbt@sign@datewidth\relax
+    \gbt@sign@cell=\gbt@sign@sealwidth
+    \advance\gbt@sign@cell by 0.12\gbt@sign@sealwidth
+    \ifdim\gbt@sign@maxwidth>\gbt@sign@sealwidth
+      \gbt@sign@cell=\gbt@sign@maxwidth
+      \advance\gbt@sign@cell by 0.12\gbt@sign@sealwidth
+    \fi
+    \ifdim3\gbt@sign@cell>\textwidth
+      \ClassWarningNoLine{gbt9704}{gbtsign: 3 seals wider than textwidth; cell shrunk}%
+      \gbt@sign@cell=\dimexpr\textwidth/3\relax
+    \fi
+    \par
+    \ifnum\gbt@sign@count<4
+      \noindent\hbox to \textwidth{%
+        \ifnum\gbt@sign@count=1
+          \gbt@sign@place{\gbt@sign@center}{\gbt@sign@a}%
+        \else\ifnum\gbt@sign@count=2
+          \gbt@sign@place{\dimexpr\gbt@sign@center-\gbt@sign@cell\relax}{\gbt@sign@a}%
+          \gbt@sign@place{\gbt@sign@cell}{\gbt@sign@b}%
+        \else
+          \gbt@sign@place{\dimexpr\gbt@sign@center-2\gbt@sign@cell\relax}{\gbt@sign@a}%
+          \gbt@sign@place{\gbt@sign@cell}{\gbt@sign@b}%
+          \gbt@sign@place{\gbt@sign@cell}{\gbt@sign@c}%
+        \fi\fi
+        \hfil}\par
+    \else
+      \noindent\hbox to \textwidth{%
+        \gbt@sign@place{\dimexpr\gbt@sign@center-2\gbt@sign@cell\relax}{\gbt@sign@a}%
+        \gbt@sign@place{\gbt@sign@cell}{\gbt@sign@b}%
+        \gbt@sign@place{\gbt@sign@cell}{\gbt@sign@c}%
+        \hfil}\par
+      \ifnum\gbt@sign@count=4
+        \noindent\hbox to \textwidth{\gbt@sign@place{\gbt@sign@center}{\gbt@sign@d}\hfil}\par
+      \else
+        \noindent\hbox to \textwidth{%
+          \gbt@sign@place{\dimexpr\gbt@sign@center-\gbt@sign@cell\relax}{\gbt@sign@d}%
+          \gbt@sign@place{\gbt@sign@cell}{\gbt@sign@e}%
+          \hfil}\par
+      \fi
+    \fi
+    \noindent\hspace*{\gbt@sign@datestart}\gbt@sign@date\par
+  \fi
+}
 
 \newcommand{\gbtsign}[1]{%
   \begingroup
@@ -695,8 +784,9 @@
   \gbt@sign@sealfalse
   \setkeys{gbtsign}{#1}%
   \ifgbt@sign@seal
-    \ClassWarningNoLine{gbt9704}{gbtsign: seal=true not implemented yet; using no-seal layout}%
-  \fi
+    \gbt@sign@sealed
+    \endgroup
+  \else
   \zihao{3}\fangsong
   \setlength{\baselineskip}{28pt}%
   \settowidth{\gbt@sign@datewidth}{\gbt@sign@date}%
@@ -739,6 +829,7 @@
     \noindent\hspace*{\gbt@sign@datestart}\gbt@sign@date\par
   \fi
   \endgroup
+  \fi
 }
 
 

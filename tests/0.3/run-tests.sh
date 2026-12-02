@@ -10,7 +10,7 @@ export TEXMFVAR="$CACHE"
 export TEXMFCACHE="$CACHE"
 export TEXINPUTS="$ROOT/gbt9704//:"
 
-for tex in p0 m2; do
+for tex in p0 m2 m3; do
   echo "== $tex =="
   lualatex -interaction=nonstopmode -halt-on-error -file-line-error \
     -output-directory="$BUILD" "$HERE/$tex.tex" >"$BUILD/$tex.stdout" 2>&1 || {
@@ -33,5 +33,16 @@ pdftotext "$BUILD/m2.pdf" - | grep -q '印发' || { echo 'FAIL: m2 print-date'; 
 if grep -q 'Overfull' "$BUILD/m2.stdout"; then
   echo 'FAIL: m2 overfull'; grep -A2 'Overfull' "$BUILD/m2.stdout"; exit 1
 fi
+pages=$(pdfinfo "$BUILD/m3.pdf" | awk '/^Pages:/ {print $2}')
+[ "$pages" = "1" ] || { echo "FAIL: m3 pages=$pages"; exit 1; }
+for t in 教育部 财政部 科学技术部 文化和旅游部; do
+  pdftotext "$BUILD/m3.pdf" - | grep -q "$t" || { echo "FAIL: m3 missing $t"; exit 1; }
+done
+if grep -q 'seal=true not implemented' "$BUILD/m3.log"; then
+  echo 'FAIL: seal=true still falls back'; exit 1
+fi
+if grep -q 'Overfull' "$BUILD/m3.stdout"; then
+  echo 'FAIL: m3 overfull'; grep -A2 'Overfull' "$BUILD/m3.stdout"; exit 1
+fi
 
-echo "PASS: 0.3 M1 + M2 (fandol; names/def; header/sign/backmatter)"
+echo "PASS: 0.3 M1 + M2 + M3 (fandol; 5-org 3+2 sealed layout)"
