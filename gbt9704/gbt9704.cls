@@ -1,13 +1,13 @@
 % ==================================================
-%  gbt9704.cls  v0.1.14 20260906
+%  gbt9704.cls  v0.3.0 20261202
 %  SPDX-License-Identifier: LPPL-1.3c
-%  基于 memoir 文档类，符合 GB/T 9704-2012 公文格式标准
-%  支持 LuaLaTeX（推荐，彩色 emoji）和 XeLaTeX（字体回退）
-%  新增 fzfonts 选项：方正商用字体预设（小标宋/仿宋/黑体）
+%  基于 ctexart（article + ctex）+ geometry + fancyhdr
+%  符合 GB/T 9704-2012 公文格式标准
+%  支持 LuaLaTeX/XeLaTeX；fandol 选项用于无中文字体的 CI
 % ==================================================
 
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesClass{gbt9704}[2026-10-14 v0.2.0 GB/T 9704-2012 Document Class]
+\ProvidesClass{gbt9704}[2026-12-02 v0.3.0 GB/T 9704-2012 Document Class]
 
 % ------------------ 引擎检测 ------------------
 \RequirePackage{iftex}
@@ -46,6 +46,18 @@
 % fancyhdr / titlesec 互斥，且 ctex 需要把 memoir 当"非标准文档类"打补丁
 % （会告警、补丁不全）。版面改由 geometry 控制、页脚由 fancyhdr 控制。
 \LoadClass[UTF8, a4paper, 12pt, scheme=plain, heading=true, fontset=none]{ctexart}
+% scheme=plain 只保留英文名称；显式设中文名，避免目录显示 Contents。
+% 不使用 scheme=chinese，避免它同时改 autoindent/line_spread，影响 28pt 行距。
+\ctexset{
+  contentsname   = 目录,
+  listfigurename = 插图,
+  listtablename  = 表格,
+  figurename     = 图,
+  tablename      = 表,
+  abstractname   = 摘要,
+  indexname      = 索引,
+  appendixname   = 附录,
+}
 
 % ------------------ zhlineskip 行距支持 ------------------
 % GB/T 9704 要求正文三号（16pt）行距 28pt
@@ -63,6 +75,32 @@
 
 % ------------------ 字体设置 ------------------
 \RequirePackage{fontspec}
+
+% 等宽字体回退：TeX Live 不保证的字体不能成为硬依赖
+\newcommand{\gbt@fallback@latinmono}{%
+  \IfFontExistsTF{DejaVu Sans Mono}{%
+    \setmonofont{DejaVu Sans Mono}%
+  }{%
+    \setmonofont{Latin Modern Mono}%
+  }%
+}
+\newcommand{\gbt@fallback@cjkmono}{%
+  \IfFontExistsTF{Sarasa Mono SC}{%
+    \setCJKmonofont{Sarasa Mono SC}%
+  }{%
+    \IfFontExistsTF{LXGW WenKai Mono}{%
+      \setCJKmonofont{LXGW WenKai Mono}%
+    }{%
+      \IfFontExistsTF{Noto Sans Mono CJK SC}{%
+        \setCJKmonofont{Noto Sans Mono CJK SC}%
+      }{%
+        \setCJKmonofont{FangSong}%
+        \ClassWarningNoLine{gbt9704}{%
+          Sarasa Mono SC / LXGW WenKai Mono / Noto Sans Mono CJK SC not found; CJK monospace falls back to FangSong}%
+      }%
+    }%
+  }%
+}
 
 \if@gbt@fzfonts
   % ================================================================
@@ -99,7 +137,13 @@
   % --- 西文：Times New Roman 系 ---
   \setmainfont{Times New Roman}
   \setsansfont{Arial}
-  \setmonofont{Consolas}
+  \IfFontExistsTF{Consolas}{%
+    \setmonofont{Consolas}%
+    \def\gbt@resetmonofont{\setmonofont{Consolas}}%
+  }{%
+    \gbt@fallback@latinmono
+    \let\gbt@resetmonofont\gbt@fallback@latinmono
+  }
 
   % --- 数学字体 ---
   % LuaLaTeX 下 newtxmath 可能冲突，公文场景极少数学公式
@@ -135,6 +179,7 @@
     \setCJKfamilyfont{zhsong}{FandolSong-Regular.otf}
     \setCJKmonofont{FandolHei-Regular.otf}
     \setmonofont{lmmono10-regular.otf}
+    \def\gbt@resetmonofont{\setmonofont{lmmono10-regular.otf}}
   \else
     % --- 系统字体方案（Windows/WPS 机器默认）：方正大标宋 → SimHei ---
     \IfFontExistsTF{FZDaBiaoSong-B06}{
@@ -151,9 +196,10 @@
     \setCJKfamilyfont{zhkai}{KaiTi}
     \setCJKfamilyfont{zhsong}{SimSun}
 
-    % --- 等宽字体 ---
-    \setCJKmonofont{Sarasa Mono SC}
-    \setmonofont{DejaVu Sans Mono}
+    % --- 等宽字体（非 TeX Live 必备，做存在性回退） ---
+    \gbt@fallback@cjkmono
+    \gbt@fallback@latinmono
+    \let\gbt@resetmonofont\gbt@fallback@latinmono
   \fi
 
   % --- 字体切换命令 ---
@@ -293,7 +339,10 @@
 \@ifundefined{gbt@layout@color@chineseRed@model}{%
   \definecolor{chinese-red}{RGB}{200,16,46}%
 }{%
-  \definecolor{chinese-red}{\gbt@layout@color@chineseRed@model}{\gbt@layout@color@chineseRed@value}%
+  % xcolor 不展开 model 参数，先 edef 成具体值
+  \edef\gbt@tmpcolor{\noexpand\definecolor{chinese-red}%
+    {\gbt@layout@color@chineseRed@model}{\gbt@layout@color@chineseRed@value}}%
+  \gbt@tmpcolor
 }
 
 % ------------------ 表格与图片支持 ------------------
@@ -367,12 +416,8 @@
   \zihao{3}\setlength{\baselineskip}{28pt}%
   \setlength{\parindent}{2\ccwd}%
 
-  % 确保 monofont 在 lmodern 等模板包之后仍生效（fandol 模式用 TeX 自带等宽字体）
-  \if@gbt@fandol
-    \setmonofont{lmmono10-regular.otf}%
-  \else
-    \setmonofont{DejaVu Sans Mono}%
-  \fi
+  % 确保 monofont 在 lmodern 等模板包之后仍生效（沿用同一回退策略）
+  \gbt@resetmonofont
 
   % 标题行沿用正文行距：否则标题按其自身字号（三号）的行距 19.2pt 计算行节距，
   % 会出现"标题紧贴上一段"（§5.2.3 每面 22 行、行距一致的行文要求）。

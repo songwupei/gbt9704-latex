@@ -1,6 +1,6 @@
 Package: gbt9704
-Version: 0.1.4
-Date: 2026-07-29
+Version: 0.3.0
+Date: 2026-12-02
 License: LPPL-1.3c
 
 ========================================

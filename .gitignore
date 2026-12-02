@@ -7,3 +7,7 @@ issue
 roadmap
 gbt9704.zip
 *.zip
+
+tests/0.3/build/
+tests/0.3/.texmf-var/
+.build/
