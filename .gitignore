@@ -11,3 +11,5 @@ gbt9704.zip
 tests/0.3/build/
 tests/0.3/.texmf-var/
 .build/
+.worktrees/
+dist/
