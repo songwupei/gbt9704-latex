@@ -1,15 +1,13 @@
 % ==================================================
-%  gbt9704.cls  v0.1.15 20261201
+%  gbt9704.cls  v0.3.0-alpha1 20261202
 %  SPDX-License-Identifier: LPPL-1.3c
-%  基于 memoir 文档类，符合 GB/T 9704-2012 公文格式标准
-%  支持 LuaLaTeX（推荐，彩色 emoji）和 XeLaTeX（字体回退）
-%  新增 fzfonts 选项：方正商用字体预设（小标宋/仿宋/黑体）
-%  0.1.15: 中文名称、等宽字体回退、layout.def catcode、twoside/notes/gongwentoc
-%          另含 0.2 alpha 的 \gbtheader / \gbtsign / \gbtbackmatter（实验，见 docs/roadmap-2027.md）
+%  基于 ctexart（article + ctex）+ geometry + fancyhdr
+%  符合 GB/T 9704-2012 公文格式标准
+%  支持 LuaLaTeX/XeLaTeX；fandol 选项用于无中文字体的 CI
 % ==================================================
 
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesClass{gbt9704}[2026-12-01 v0.1.15 GB/T 9704-2012 Document Class]
+\ProvidesClass{gbt9704}[2026-12-02 v0.3.0-alpha1 GB/T 9704-2012 Document Class]
 
 % ------------------ 引擎检测 ------------------
 \RequirePackage{iftex}
@@ -28,8 +26,8 @@
 \@gbt@emojitrue
 \newif\if@gbt@fzfonts
 \@gbt@fzfontsfalse  % 默认使用 fallback 开源字体
-\newif\if@gbt@twoside
-\@gbt@twosidefalse  % 0.1.x 保持单面默认，twoside 需显式开启
+\newif\if@gbt@fandol
+\@gbt@fandolfalse   % 打开后用 TeX Live 自带的 Fandol（无系统中文/方正字体的机器、CI 用）
 
 \DeclareOption{redline}{\@gbt@redlinetrue}
 \DeclareOption{noredline}{\@gbt@redlinefalse}
@@ -39,21 +37,17 @@
 \DeclareOption{emoji}{\@gbt@emojitrue}
 \DeclareOption{noemoji}{\@gbt@emojifalse}
 \DeclareOption{fzfonts}{\@gbt@fzfontstrue}
-\DeclareOption{twoside}{\@gbt@twosidetrue}
-\DeclareOption{oneside}{\@gbt@twosidefalse}
-\DeclareOption*{\PassOptionsToClass{\CurrentOption}{memoir}}
+\DeclareOption{fandol}{\@gbt@fandoltrue}
+\DeclareOption*{\PassOptionsToClass{\CurrentOption}{ctexart}}
 \ProcessOptions\relax
 
 % ------------------ 基础类与中文 ------------------
-\if@gbt@twoside
-  \PassOptionsToClass{twoside}{memoir}
-\else
-  \PassOptionsToClass{oneside}{memoir}
-\fi
-\LoadClass[article, a4paper, 12pt]{memoir}
-\RequirePackage[UTF8, scheme=plain, heading=true, fontset=none]{ctex}
-% scheme=plain 只保留英文名称；这里显式设中文名，避免目录显示 Contents
-% 不用 scheme=chinese，因为它会同时改 autoindent / line_spread，影响 28pt 行距
+% 基类：ctexart（article + ctex）。不再依赖 memoir——memoir 与 geometry /
+% fancyhdr / titlesec 互斥，且 ctex 需要把 memoir 当"非标准文档类"打补丁
+% （会告警、补丁不全）。版面改由 geometry 控制、页脚由 fancyhdr 控制。
+\LoadClass[UTF8, a4paper, 12pt, scheme=plain, heading=true, fontset=none]{ctexart}
+% scheme=plain 只保留英文名称；显式设中文名，避免目录显示 Contents。
+% 不使用 scheme=chinese，避免它同时改 autoindent/line_spread，影响 28pt 行距。
 \ctexset{
   contentsname   = 目录,
   listfigurename = 插图,
@@ -127,7 +121,7 @@
         \setCJKfamilyfont{xiaobiaosong}{FZDaBiaoSong-B06}
         \ClassWarning{gbt9704}{FangZheng XiaoBiaoSong not found, using FZDaBiaoSong-B06}
       }{
-        \setCJKfamilyfont{xiaobiaosong}{SimHei}[AutoFakeBold=*]
+        \setCJKfamilyfont{xiaobiaosong}{SimHei}[AutoFakeBold=2.5]
         \ClassWarning{gbt9704}{FangZheng XiaoBiaoSong/DaBiaoSong not found, using SimHei}
       }
     }
@@ -170,25 +164,43 @@
   % 匹配西文：LMRoman（Latin Modern）
   % ================================================================
 
-  % --- 红头字体：方正大标宋 → SimHei ---
-  \IfFontExistsTF{FZDaBiaoSong-B06}{
-    \setCJKfamilyfont{dabiaosong}{FZDaBiaoSong-B06}
-  }{
-    \setCJKfamilyfont{dabiaosong}{SimHei}[AutoFakeBold=*]
-    \ClassWarning{gbt9704}{FZDaBiaoSong-B06 not found, using SimHei as fallback}
-  }
+  \if@gbt@fandol
+    % --- fandol 选项：只用 TeX Live 自带字体（不依赖系统字体/fontconfig）---
+    % 供没有中文系统字体或方正字体的机器使用（CI、精简 Linux、云容器）。
+    % 注意：不要用 \IfFontExistsTF 判断 TeX 树内字体——检测不到，
+    % 且对缺失字体会退化成 METAFONT 查找并中断编译。
+    % 注意：TeX 树内的字体必须写"文件名+扩展名"（.otf），
+    % 只写家族名时 xeCJK 会退化成 METAFONT（TFM）查找并报 `I can't find file'。
+    \setCJKfamilyfont{dabiaosong}{FandolSong-Regular.otf}[AutoFakeBold=2.5]
+    \setCJKmainfont{FandolFang-Regular.otf}[AutoFakeBold=3.17, AutoFakeSlant=0.2]
+    \setCJKsansfont{FandolHei-Regular.otf}[Scale=1]
+    \setCJKfamilyfont{zhfs}{FandolFang-Regular.otf}
+    \setCJKfamilyfont{zhkai}{FandolKai-Regular.otf}
+    \setCJKfamilyfont{zhsong}{FandolSong-Regular.otf}
+    \setCJKmonofont{FandolHei-Regular.otf}
+    \setmonofont{lmmono10-regular.otf}
+    \def\gbt@resetmonofont{\setmonofont{lmmono10-regular.otf}}
+  \else
+    % --- 系统字体方案（Windows/WPS 机器默认）：方正大标宋 → SimHei ---
+    \IfFontExistsTF{FZDaBiaoSong-B06}{
+      \setCJKfamilyfont{dabiaosong}{FZDaBiaoSong-B06}
+    }{
+      \setCJKfamilyfont{dabiaosong}{SimHei}[AutoFakeBold=2.5]
+      \ClassWarning{gbt9704}{FZDaBiaoSong-B06 not found, using SimHei as fallback}
+    }
 
-  % --- 主字体：仿宋 ---
-  \setCJKmainfont{FangSong}[AutoFakeBold=3.17, AutoFakeSlant=0.2]
-  \setCJKsansfont{SimHei}[Scale=1]  % 锁定 Scale，防止 unicode-math 全局缩放
-  \setCJKfamilyfont{zhfs}{FangSong}
-  \setCJKfamilyfont{zhkai}{KaiTi}
-  \setCJKfamilyfont{zhsong}{SimSun}
+    % --- 主字体：仿宋 ---
+    \setCJKmainfont{FangSong}[AutoFakeBold=3.17, AutoFakeSlant=0.2]
+    \setCJKsansfont{SimHei}[Scale=1]  % 锁定 Scale，防止 unicode-math 全局缩放
+    \setCJKfamilyfont{zhfs}{FangSong}
+    \setCJKfamilyfont{zhkai}{KaiTi}
+    \setCJKfamilyfont{zhsong}{SimSun}
 
-  % --- 等宽字体（非 TeX Live 必备，做存在性回退） ---
-  \gbt@fallback@cjkmono
-  \gbt@fallback@latinmono
-  \let\gbt@resetmonofont\gbt@fallback@latinmono
+    % --- 等宽字体（非 TeX Live 必备，做存在性回退） ---
+    \gbt@fallback@cjkmono
+    \gbt@fallback@latinmono
+    \let\gbt@resetmonofont\gbt@fallback@latinmono
+  \fi
 
   % --- 字体切换命令 ---
   \newcommand{\gbt@redheadfont}{\CJKfamily{dabiaosong}}
@@ -202,7 +214,11 @@
 
 % --- 跨主题通用 ---
 % 仿宋斜体（用于强调）
-\newCJKfontfamily{\FangSongItalic}[AutoFakeSlant=0.2]{FangSong}
+\if@gbt@fandol
+  \newCJKfontfamily{\FangSongItalic}[AutoFakeSlant=0.2]{FandolFang-Regular.otf}
+\else
+  \newCJKfontfamily{\FangSongItalic}[AutoFakeSlant=0.2]{FangSong}
+\fi
 
 % ------------------ 彩色 Emoji 支持（双引擎） ------------------
 % LuaLaTeX：bxcoloremoji → twemojis 渲染管线，输出 PDF 彩色矢量图形
@@ -223,14 +239,11 @@
       \@gbt@emojifalse
     }
   \else
-    % XeLaTeX / other：字体回退
-    % Segoe UI Emoji — COLRv0 彩色矢量，基础轮廓有实体，XeTeX 剥离 COLR 后仍可黑白渲染
-    % NotoEmoji-Regular — B&W 轮廓字体，TeX Live noto-emoji 包自带
-    \IfFontExistsTF{Segoe UI Emoji}{%
-      \newfontfamily{\gbtemojifont}{Segoe UI Emoji}[Scale=MatchUppercase]%
-    }{%
-      \newfontfamily{\gbtemojifont}{NotoEmoji-Regular.ttf}[Extension=.ttf, Scale=MatchUppercase]%
-    }
+    % XeLaTeX / other：用 TeX Live noto-emoji 包自带的 B&W 轮廓字体
+    % （COLRv0 彩色 emoji 由 LuaLaTeX 分支处理）。
+    % 注意：不要用 \IfFontExistsTF 探测系统 emoji 字体——对缺失字体会退化成
+    % METAFONT（TFM）查找并报 "I can't find file" 中断编译（CI 上必现）。
+    \newfontfamily{\gbtemojifont}{NotoEmoji-Regular.ttf}[Extension=.ttf, Scale=MatchUppercase]
   \fi
 \fi
 
@@ -264,21 +277,23 @@
 \fi
 
 % ------------------ 页面布局 ------------------
-\setstocksize{297mm}{210mm}
-\settrimmedsize{\stockheight}{\stockwidth}{*}
-\settrims{0pt}{0pt}
-\settypeblocksize{225mm}{156mm}{*}
-\setlrmargins{28mm}{*}{1}
-\setulmargins{37mm}{*}{1}
-\checkandfixthelayout
+% GB/T 9704-2012 §5.2.1：天头 37mm、订口 28mm、版心 156mm×225mm
+% （右边距 210−28−156=26mm、下边距 297−37−225=35mm）。
+% geometry 直接给出精确版心，不需要像 memoir 那样"凑整行"再校正。
+\RequirePackage[
+  a4paper,
+  top=37mm, bottom=35mm, left=28mm, right=26mm,
+  includehead=false, includefoot=false
+]{geometry}
+% §5.2.3：每面 22 行，行距 28pt（3 号字 = 16pt，28pt 行距下 22 行恰好落在 225mm 内）
+\setlength{\baselineskip}{28pt}
+\setlength{\parindent}{2em}
+\setlength{\parskip}{0pt plus 0pt minus 0pt}
 
 \setcounter{secnumdepth}{0}
 
 % ------------------ 段落格式（全局） ------------------
 \RequirePackage{indentfirst}  % 确保章节后第一段也缩进
-\setlength{\parindent}{2em}
-\setlength{\parskip}{0pt plus 0pt minus 0pt}
-\setlength{\baselineskip}{28pt}
 
 % CJK 断行优化
 \hyphenpenalty=10000
@@ -302,17 +317,24 @@
 \def\gbt@layout@redline@spaceBefore{0.1cm}
 \def\gbt@layout@redline@spaceAfter{0.3cm}
 \def\gbt@layout@title@fontSize{\zihao{2}}
+\def\gbt@layout@title@fontFamily{dabiaosong}
 \def\gbt@layout@mainreceiver@fontSize{\zihao{3}}
 \def\gbt@layout@signature@fontSize{\zihao{3}}
 \def\gbt@layout@signature@rightPad{2\ccwd}
 \def\gbt@layout@signdate@fontSize{\zihao{3}}
 \def\gbt@layout@signdate@rightPad{2\ccwd}
 \def\gbt@layout@pageNumber@fontSize{\zihao{4}}
+\def\gbt@layout@pageNumber@spaceAbove{7mm}
+\def\gbt@layout@pageNumber@inset{1em}
 
+% 注意：.def 由 json2def.py 生成，早期版本带 \makeatletter/\makeatother，
+% 直接加载会把后续类代码里的 @ 变成非字母（\@ifundefined 等立刻失效）。
+% 现在生成器已不再输出这两条；这里加载后重新断言 \makeatletter，
+% 以便兼容仍带 \makeatother 的旧版 .def（例如 dist 分支已发布的副本）。
 \InputIfFileExists{gbt9704-layout.def}{}{%
-  \ClassWarning{gbt9704}{gbt9704-layout.def not found, using built-in defaults}
+  \ClassWarning{gbt9704}{gbt9704-layout.def not found, using built-in defaults}%
 }
-\makeatletter  % .def 末尾的 \makeatother 会泄漏，必须恢复
+\makeatletter
 % Color must be defined AFTER .def load (so .def can override it)
 \@ifundefined{gbt@layout@color@chineseRed@model}{%
   \definecolor{chinese-red}{RGB}{200,16,46}%
@@ -370,11 +392,11 @@
 }
 
 % 公文大标题（版头后、主送前，始终顶格居中）
-% 使用当前字体主题的红头字体（与 \makeheader 一致）
+% 字体由 layout.json 的 title.font_family 控制（GB/T 9704-2012 §7.3.1：2 号小标宋）
 \newcommand{\gongwentitle}[1]{%
   \begingroup
   \gbt@layout@title@fontSize
-  \gbt@redheadfont
+  \CJKfamily{\gbt@layout@title@fontFamily}%
   \setlength{\baselineskip}{28pt}
   \begin{center}#1\par\end{center}\endgroup
 }
@@ -398,10 +420,11 @@
   \endgroup
 }
 
+
 % ------------------ 章节格式（ctex 原生接口，heading=true 兼容） ------------------
-\setbeforesecskip{0pt}\setaftersecskip{0pt}
-\setbeforesubsecskip{0pt}\setaftersubsecskip{0pt}
-\setbeforesubsubsecskip{0pt}\setaftersubsubsecskip{0pt}
+% 标题的段前/段后间距统一由下面的 \ctexset（section/subsection/subsubsection
+% 的 beforeskip/afterskip）控制；原先这里另有一组 memoir 的
+% \setbeforesecskip/\setaftersecskip 等，与 ctexset 完全重复，已删除。
 
 \AtBeginDocument{%
   \zihao{3}\setlength{\baselineskip}{28pt}%
@@ -410,20 +433,25 @@
   % 确保 monofont 在 lmodern 等模板包之后仍生效（沿用同一回退策略）
   \gbt@resetmonofont
 
+  % 标题行沿用正文行距：否则标题按其自身字号（三号）的行距 19.2pt 计算行节距，
+  % 会出现"标题紧贴上一段"（§5.2.3 每面 22 行、行距一致的行文要求）。
+  \newcommand{\gbt@heading@lineskip}{%
+    \setlength{\baselineskip}{\gbt@layout@body@lineSpacingPt pt}}
+
   % 标题样式（使用 ctex 原生接口，heading=true 时正确生效）
   \ctexset{
     section = {
-      format = \zihao{3}\heiti\raggedright,
+      format = \zihao{3}\heiti\raggedright\gbt@heading@lineskip,
       beforeskip = 0pt,
       afterskip = 0pt,
     },
     subsection = {
-      format = \zihao{3}\kaishu\bfseries\raggedright,
+      format = \zihao{3}\kaishu\bfseries\raggedright\gbt@heading@lineskip,
       beforeskip = 0pt,
       afterskip = 0pt,
     },
     subsubsection = {
-      format = \zihao{3}\normalfont\bfseries\raggedright,
+      format = \zihao{3}\normalfont\bfseries\raggedright\gbt@heading@lineskip,
       beforeskip = 0pt,
       afterskip = 0pt,
     },
@@ -481,7 +509,7 @@
   \end{center}
 }
 
-% ------------------ 版头（0.2 API，实验） ------------------
+% ------------------ 版头（0.3 API，实验） ------------------
 % \gbtheader{orgs={教育部,财政部}, file-word=true, number={教财〔2026〕1号}}
 % 目前支持下行文单/多机关；direction=up、份号/密级/紧急、印章尚未接入。
 \RequirePackage{keyval}
@@ -582,10 +610,6 @@
   \endgroup
 }
 
-% 旧接口保留，内部转新的 key-value 版头
-\renewcommand{\makeheader}[3]{%
-  \gbtheader{org={#1}, number={#2}, signers={#3}}%
-}
 
 % 主送机关
 \newcommand{\mainreceiver}[1]{%
@@ -643,7 +667,7 @@
   \endgroup
 }
 
-% ------------------ 落款（0.2 API，不盖章模式） ------------------
+% ------------------ 落款（0.3 API，不盖章模式） ------------------
 % \gbtsign{orgs={教育部,财政部}, date={2026年12月1日}}
 % 按 GB/T 9704-2012 7.3.5.2：署名右空二字，日期首字比署名首字右移二字；
 % 日期长于署名时，日期右空二字，署名右空相应增加。
@@ -657,11 +681,100 @@
 \newdimen\gbt@sign@sigstart
 \newdimen\gbt@sign@datestart
 \newdimen\gbt@sign@tmpwidth
+\newdimen\gbt@sign@cell
+\newdimen\gbt@sign@center
+\newdimen\gbt@sign@sealwidth
+\gbt@sign@sealwidth=40mm
+\newcount\gbt@sign@count
+\def\gbt@sign@a{}\def\gbt@sign@b{}\def\gbt@sign@c{}\def\gbt@sign@d{}\def\gbt@sign@e{}
+\newdimen\gbt@sign@wa \newdimen\gbt@sign@wb \newdimen\gbt@sign@wc
+\newdimen\gbt@sign@wd \newdimen\gbt@sign@we
 
+\define@key{gbtsign}{seal-width}{\gbt@sign@sealwidth=#1}
 \define@key{gbtsign}{orgs}{\def\gbt@sign@orgs{#1}}
 \define@key{gbtsign}{org}{\def\gbt@sign@org{#1}}
 \define@key{gbtsign}{date}{\def\gbt@sign@date{#1}}
 \define@key{gbtsign}{seal}[true]{\csname gbt@sign@seal#1\endcsname}
+
+
+\newcommand{\gbt@sign@place}[2]{\hspace*{#1}\makebox[0pt][c]{#2}}
+\newcommand{\gbt@sign@sealed}{%
+  \zihao{3}\fangsong
+  \setlength{\baselineskip}{28pt}%
+  \gbt@sign@count=\z@
+  \def\gbt@sign@a{}\def\gbt@sign@b{}\def\gbt@sign@c{}\def\gbt@sign@d{}\def\gbt@sign@e{}%
+  \ifx\gbt@sign@orgs\@empty
+    \ifx\gbt@sign@org\@empty
+      \ClassWarningNoLine{gbt9704}{gbtsign: empty org/orgs}%
+    \else
+      \edef\gbt@sign@a{\gbt@sign@org}\settowidth{\gbt@sign@wa}{\gbt@sign@org}\gbt@sign@count=\@ne
+    \fi
+  \else
+    \@for\gbt@sign@item:=\gbt@sign@orgs\do{%
+      \advance\gbt@sign@count\@ne
+      \ifcase\gbt@sign@count
+      \or \edef\gbt@sign@a{\gbt@sign@item}\settowidth{\gbt@sign@wa}{\gbt@sign@item}%
+      \or \edef\gbt@sign@b{\gbt@sign@item}\settowidth{\gbt@sign@wb}{\gbt@sign@item}%
+      \or \edef\gbt@sign@c{\gbt@sign@item}\settowidth{\gbt@sign@wc}{\gbt@sign@item}%
+      \or \edef\gbt@sign@d{\gbt@sign@item}\settowidth{\gbt@sign@wd}{\gbt@sign@item}%
+      \or \edef\gbt@sign@e{\gbt@sign@item}\settowidth{\gbt@sign@we}{\gbt@sign@item}%
+      \else \ClassWarningNoLine{gbt9704}{gbtsign: more than 5 orgs; extra ignored}%
+      \fi
+    }%
+  \fi
+  \ifnum\gbt@sign@count=\z@
+    \ClassWarningNoLine{gbt9704}{gbtsign: no signature orgs}%
+  \else
+    \gbt@sign@maxwidth=\gbt@sign@wa
+    \ifdim\gbt@sign@wb>\gbt@sign@maxwidth \gbt@sign@maxwidth=\gbt@sign@wb\fi
+    \ifdim\gbt@sign@wc>\gbt@sign@maxwidth \gbt@sign@maxwidth=\gbt@sign@wc\fi
+    \ifdim\gbt@sign@wd>\gbt@sign@maxwidth \gbt@sign@maxwidth=\gbt@sign@wd\fi
+    \ifdim\gbt@sign@we>\gbt@sign@maxwidth \gbt@sign@maxwidth=\gbt@sign@we\fi
+    \settowidth{\gbt@sign@datewidth}{\gbt@sign@date}%
+    \gbt@sign@datestart=\dimexpr\textwidth-4\ccwd-\gbt@sign@datewidth\relax
+    \gbt@sign@center=\dimexpr\gbt@sign@datestart+0.5\gbt@sign@datewidth\relax
+    \gbt@sign@cell=\gbt@sign@sealwidth
+    \advance\gbt@sign@cell by 0.12\gbt@sign@sealwidth
+    \ifdim\gbt@sign@maxwidth>\gbt@sign@sealwidth
+      \gbt@sign@cell=\gbt@sign@maxwidth
+      \advance\gbt@sign@cell by 0.12\gbt@sign@sealwidth
+    \fi
+    \ifdim3\gbt@sign@cell>\textwidth
+      \ClassWarningNoLine{gbt9704}{gbtsign: 3 seals wider than textwidth; cell shrunk}%
+      \gbt@sign@cell=\dimexpr\textwidth/3\relax
+    \fi
+    \par
+    \ifnum\gbt@sign@count<4
+      \noindent\hbox to \textwidth{%
+        \ifnum\gbt@sign@count=1
+          \gbt@sign@place{\gbt@sign@center}{\gbt@sign@a}%
+        \else\ifnum\gbt@sign@count=2
+          \gbt@sign@place{\dimexpr\gbt@sign@center-\gbt@sign@cell\relax}{\gbt@sign@a}%
+          \gbt@sign@place{\gbt@sign@cell}{\gbt@sign@b}%
+        \else
+          \gbt@sign@place{\dimexpr\gbt@sign@center-2\gbt@sign@cell\relax}{\gbt@sign@a}%
+          \gbt@sign@place{\gbt@sign@cell}{\gbt@sign@b}%
+          \gbt@sign@place{\gbt@sign@cell}{\gbt@sign@c}%
+        \fi\fi
+        \hfil}\par
+    \else
+      \noindent\hbox to \textwidth{%
+        \gbt@sign@place{\dimexpr\gbt@sign@center-2\gbt@sign@cell\relax}{\gbt@sign@a}%
+        \gbt@sign@place{\gbt@sign@cell}{\gbt@sign@b}%
+        \gbt@sign@place{\gbt@sign@cell}{\gbt@sign@c}%
+        \hfil}\par
+      \ifnum\gbt@sign@count=4
+        \noindent\hbox to \textwidth{\gbt@sign@place{\gbt@sign@center}{\gbt@sign@d}\hfil}\par
+      \else
+        \noindent\hbox to \textwidth{%
+          \gbt@sign@place{\dimexpr\gbt@sign@center-\gbt@sign@cell\relax}{\gbt@sign@d}%
+          \gbt@sign@place{\gbt@sign@cell}{\gbt@sign@e}%
+          \hfil}\par
+      \fi
+    \fi
+    \noindent\hspace*{\gbt@sign@datestart}\gbt@sign@date\par
+  \fi
+}
 
 \newcommand{\gbtsign}[1]{%
   \begingroup
@@ -671,8 +784,9 @@
   \gbt@sign@sealfalse
   \setkeys{gbtsign}{#1}%
   \ifgbt@sign@seal
-    \ClassWarningNoLine{gbt9704}{gbtsign: seal=true not implemented yet; using no-seal layout}%
-  \fi
+    \gbt@sign@sealed
+    \endgroup
+  \else
   \zihao{3}\fangsong
   \setlength{\baselineskip}{28pt}%
   \settowidth{\gbt@sign@datewidth}{\gbt@sign@date}%
@@ -715,12 +829,15 @@
     \noindent\hspace*{\gbt@sign@datestart}\gbt@sign@date\par
   \fi
   \endgroup
+  \fi
 }
 
+
 % 附注
+% 附注（GB/T 9704-2012 §7.3.6）：居左空二字，加圆括号
 \newcommand{\notes}[1]{%
   \begingroup\zihao{3}\setlength{\baselineskip}{28pt}%
-  \noindent\hspace*{2\ccwd}（#1）\par\endgroup
+  \noindent\hspace{2\ccwd}（#1）\par\endgroup
 }
 
 % 版记分隔线
@@ -736,7 +853,7 @@
   \begingroup\zihao{4}\setlength{\baselineskip}{28pt}\noindent #1\hfill #2\par\endgroup
 }
 
-% ------------------ 版记（0.2 API，实验） ------------------
+% ------------------ 版记（0.3 API，实验） ------------------
 % \gbtbackmatter{copy-to={...}, printer={...}, print-date={...}}
 % 首末粗线 0.35mm、中间细线 0.25mm；末条线尽量贴版心下边缘。
 % 版记应在偶数页；当前只 warning，自动补空白页留给 0.3。
@@ -784,6 +901,7 @@
   \endgroup
 }
 
+
 % ------------------ 正文环境 ------------------
 \newenvironment{gongwenbody}{%
   \zihao{3}
@@ -798,10 +916,30 @@
 }
 
 % ------------------ 页码格式 ------------------
-\makepagestyle{gongwen}
-\makeevenfoot{gongwen}{\gbt@layout@pageNumber@fontSize\songti\ —\ \thepage\ —}{}{}
-\makeoddfoot{gongwen}{}{}{\gbt@layout@pageNumber@fontSize\songti\ —\ \thepage\ —}
-\makeevenhead{gongwen}{}{}{}\makeoddhead{gongwen}{}{}{}
+% GB/T 9704-2012 §7.5：4 号半角宋体阿拉伯数字，数字左右各放一条一字线；
+% 一字线上距版心下边缘 7mm；单页码居右空一字，双页码居左空一字。
+\newcommand{\gbt@pagefoot@num}{\gbt@layout@pageNumber@fontSize\songti\ —\ \thepage\ —}
+\newcommand{\gbt@pagefoot}{%
+  \makebox[\textwidth]{%
+    \ifodd\value{page}%
+      \hfill\gbt@pagefoot@num\hspace*{\gbt@layout@pageNumber@inset}%
+    \else
+      \hspace*{\gbt@layout@pageNumber@inset}\gbt@pagefoot@num\hfill
+    \fi}%
+}
+% footskip 从版心下边缘量到页码基线：space_above(7mm) 再加"基线→一字线上缘"的偏移，
+% 使一字线上缘恰在版心下边缘之下 7mm（§7.5）。
+% 偏移量随底层不同：memoir 下实测 1.7pt，geometry+fancyhdr 下实测 11.2pt。
+\setlength{\footskip}{\dimexpr\gbt@layout@pageNumber@spaceAbove + 11.2pt\relax}
+% 页脚用 fancyhdr：内容宏内部按页的奇偶定位（§7.5 单页码居右空一字、
+% 双页码居左空一字），因此单面（oneside）模式下也能满足国标。
+\RequirePackage{fancyhdr}
+\fancypagestyle{gongwen}{%
+  \fancyhf{}%
+  \fancyfoot[L]{\gbt@pagefoot}%
+  \renewcommand{\headrulewidth}{0pt}%
+  \renewcommand{\footrulewidth}{0pt}%
+}
 \pagestyle{gongwen}
 
 \endinput

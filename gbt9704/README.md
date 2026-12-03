@@ -1,6 +1,6 @@
 Package: gbt9704
-Version: 0.1.15
-Date: 2026-12-01
+Version: 0.3.0-alpha1
+Date: 2026-12-02
 License: LPPL-1.3c
 
 ========================================
@@ -15,25 +15,27 @@ government organs).
 
 REQUIREMENTS
 ------------
-* TeX Live 2020 or later (LuaLaTeX recommended)
-* CTEX package (included in TeX Live)
-* memoir class (included in TeX Live)
+* TeX Live 2020 or later（推荐 XeLaTeX；LuaLaTeX 在部分机器上无法嵌入系统 CJK 字体）
+* CTEX package (included in TeX Live) — 基类是 ctexart
+* geometry + fancyhdr（included in TeX Live）——版面与页脚由这两个包实现
+  （v0.2.0 起不再依赖 memoir：memoir 与 geometry/fancyhdr/titlesec 互斥，
+   且 ctex 需要把它当"非标准文档类"打补丁）
 * Required LaTeX packages (all in TeX Live):
   - iftex, fontspec, xcolor, graphicx, array, booktabs, longtable,
     caption, subcaption, ulem, alltt, indentfirst, fcolumn
-* Required: bxcoloremoji + twemojis for colored emoji (LuaLaTeX).
-  Install via: tlmgr install bxcoloremoji twemojis
-  The emoji are rendered as colored PDF vector graphics — no emoji
-  system fonts required. When using XeLaTeX, falls back to system
-  emoji fonts (Segoe UI Emoji or NotoEmoji).
+* Emoji：
+  - XeLaTeX（默认引擎）：用 TeX Live `noto-emoji` 包自带的 `NotoEmoji-Regular.ttf`，
+    输出黑白 emoji，不依赖系统 emoji 字体（不做存在性探测，避免缺失字体触发 METAFONT）。
+  - LuaLaTeX（可选，彩色 emoji）：`tlmgr install bxcoloremoji twemojis`，
+    emoji 以 PDF 彩色矢量图形输出。
 * Fonts:
-  - FangSong, SimHei, KaiTi, SimSun (standard Windows/Chinese fonts)
+  - 默认分支：FangSong, SimHei, KaiTi, SimSun（Windows/WPS 自带）
+  - `fandol` 选项：只用 TeX Live 自带的 Fandol + Latin Modern，
+    供没有中文系统字体的机器（CI、容器）使用
   - FZDaBiaoSong-B06 (FangZheng DaBiaoSong) for red headers.
     If not installed, the class will automatically fall back
     to SimHei with fake bold, with a warning message.
-  - Optional: Sarasa Mono SC / LXGW WenKai Mono / Noto Sans Mono CJK SC
-    for CJK monospace; falls back to FangSong with a warning.
-  - Optional: DejaVu Sans Mono; falls back to Latin Modern Mono.
+  - Sarasa Mono SC (CJK monospace) + DejaVu Sans Mono (box-drawing)
 * Optional: zhlineskip (2026/06/30+) for CJK-aware line spacing
   control. Install via: tlmgr install zhlineskip
 
@@ -46,8 +48,6 @@ OPTIONS
 * zhlineskip : Enable zhlineskip package for CJK-aware proportional
   line spacing. Sets bodytextleadingratio=1.75 (28pt/16pt) and
   restores Western math leading. (Default: off)
-* twoside / oneside : Double-sided layout with odd/even page numbers;
-  oneside keeps all page numbers on the right. (Default: oneside)
 * emoji / noemoji : Enable/disable emoji support. (Default: emoji)
   - LuaLaTeX: colored PDF vector graphics via bxcoloremoji→twemojis.
   - XeLaTeX: black-and-white via Segoe UI Emoji / NotoEmoji font fallback.
@@ -77,19 +77,7 @@ MAIN COMMANDS
 * attachments environment - Multiple attachments with \attachmentitem
 * \signature{...}        - Signature (right-aligned, 2-char indent)
 * \signdate{...}         - Date (right-aligned, 2-char indent)
-* \notes{...}            - Notes in parentheses (2-character indent)
-* \gongwentoc            - TOC page: centered 2-hao title, gongwen
-                           page number, starts a new page
-* \gbtheader{...}        - 0.2 alpha key-value header (experimental):
-                           \gbtheader{orgs={A,B}, file-word=true,
-                           number={A〔2026〕1号}}.  Single/joint
-                           downward docs only; up/signers/seals TBD.
-* \gbtsign{...}          - 0.2 alpha no-seal signature block:
-                           \gbtsign{orgs={A,B}, date={2026年12月1日}}.
-                           seal=true is warned/falls back for now.
-* \gbtbackmatter{...}     - 0.2 alpha backmatter: main-to/copy-to,
-                           printer, print-date; 0.35/0.25mm rules.
-                           Warns if the page is odd.
+* \notes{...}            - Notes in parentheses (no indent)
 * \copyto{...}           - CC list (no indent, "抄送：" prefix)
 * \issueinfo{Org}{Date}  - Issuing organ and date (left+right)
 * \seprule               - Separator line for page footer area
@@ -137,18 +125,6 @@ or email: songwupei@163.com
 
 CHANGELOG
 ---------
-v0.1.15 (2026-12-01) - P0 fixes.
-- Chinese names: \contentsname / \figurename / \tablename etc.
-  are set explicitly after ctex loads with scheme=plain.
-- Sarasa Mono SC is no longer a hard dependency; CJK/Latin
-  monospace fall back with a warning.
-- Fix gbt9704-layout.def leaking \makeatother and breaking
-  later \@ifundefined / \@ifpackageloaded code.
-- Expand the color model in \definecolor via \edef.
-- Add twoside option (odd/even page numbers; default remains oneside).
-- Fix \notes to indent two characters per 7.3.6.
-- Add \gongwentoc (centered 2-hao title, gongwen page number, own page).
-
 v0.1.4 (2026-07-29) - Section numbering and ctex heading integration.
 - Section numbering: Chinese numerals (一、（一）、1.) per GB/T 9704-2012.
 - Switched heading styles from memoir \setsecheadstyle to ctex \ctexset for

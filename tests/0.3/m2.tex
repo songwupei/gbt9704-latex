@@ -1,0 +1,21 @@
+% 0.3 M2: header + no-seal sign + backmatter on ctexart baseline
+\documentclass[fandol,noemoji]{gbt9704}
+\begin{document}
+\gbtheader{
+  orgs      = {中华人民共和国教育部, 财政部, 农业农村部},
+  file-word = true,
+  number    = {教财〔2026〕1号},
+}
+\gongwentitle{关于做好2026年度有关工作的通知}
+\mainreceiver{各有关单位：}
+第一页正文。
+\newpage
+第二页正文。
+\gbtsign{orgs={中华人民共和国教育部,财政部}, date={2026年12月1日}}
+\gbtbackmatter{
+  main-to    = {各省、自治区、直辖市人民政府。},
+  copy-to    = {教育部办公厅，财政部办公厅。},
+  printer    = {教育部办公厅},
+  print-date = {2026年12月2日},
+}
+\end{document}
