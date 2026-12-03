@@ -1,5 +1,5 @@
 % ==================================================
-%  gbt9704.cls  v0.3.0-alpha1 20261202
+%  gbt9704.cls  v0.3.0 20261203
 %  SPDX-License-Identifier: LPPL-1.3c
 %  基于 ctexart（article + ctex）+ geometry + fancyhdr
 %  符合 GB/T 9704-2012 公文格式标准
@@ -7,7 +7,7 @@
 % ==================================================
 
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesClass{gbt9704}[2026-12-02 v0.3.0-alpha1 GB/T 9704-2012 Document Class]
+\ProvidesClass{gbt9704}[2026-12-03 v0.3.0 GB/T 9704-2012 Document Class]
 
 % ------------------ 引擎检测 ------------------
 \RequirePackage{iftex}
